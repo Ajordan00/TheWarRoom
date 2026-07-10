@@ -91,6 +91,21 @@ def job_agent_pipeline() -> None:
         traceback.print_exc()
 
 
+def job_signal_tracker() -> None:
+    """17:30 PM — Follow-forward performance for published signals (post-close)."""
+    today = datetime.today()
+    try:
+        if not _is_trading_day(today):
+            return
+        print(f"\n[scheduler] ── SIGNAL TRACKER — {today.strftime('%H:%M')} ET ──")
+        from signal_tracker import run_tracker
+        run_tracker()
+        print("[scheduler] Signal tracker complete.")
+    except Exception:
+        print("[scheduler] Signal tracker job failed:")
+        traceback.print_exc()
+
+
 if __name__ == "__main__":
     scheduler = BlockingScheduler(timezone="US/Eastern")
 
@@ -112,11 +127,18 @@ if __name__ == "__main__":
         id="agent_pipeline", name="War Room Agent Pipeline",
         misfire_grace_time=300,
     )
+    scheduler.add_job(
+        job_signal_tracker,
+        trigger="cron", day_of_week="mon-fri", hour=17, minute=30,
+        id="signal_tracker", name="Signal Follow-Forward Tracker",
+        misfire_grace_time=3600,
+    )
 
     print("War Room Master Scheduler started.")
     print("  06:00 AM ET — Crypto screener")
     print("  06:30 AM ET — Equity screener")
     print("  08:00 AM ET — Agent pipeline (debates + MOO orders)")
+    print("  05:30 PM ET — Signal follow-forward tracker (track record)")
     print("Press Ctrl+C to stop.\n")
 
     try:
