@@ -74,7 +74,10 @@ def _get_drawdown_from_peak() -> Optional[float]:
     """Return drawdown-from-peak %. Returns None (unknown) on API failure so the
     caller can fail closed rather than treating an outage as zero drawdown."""
     try:
-        history = _get_client().get_portfolio_history(period="1M", timeframe="1D")
+        # alpaca-py >= 0.30 takes a request object, not period/timeframe kwargs.
+        from alpaca.trading.requests import GetPortfolioHistoryRequest
+        req = GetPortfolioHistoryRequest(period="1M", timeframe="1D")
+        history = _get_client().get_portfolio_history(history_filter=req)
         equities = [float(e) for e in history.equity if e is not None and float(e) > 0]
         if len(equities) < 2:
             return 0.0  # New account / no history — genuinely no drawdown.
@@ -90,9 +93,12 @@ def _get_trades_today() -> int:
         from alpaca.trading.requests import GetOrdersRequest
         from alpaca.trading.enums import QueryOrderStatus
         today_start = dt.combine(date.today(), dt.min.time()).replace(tzinfo=timezone.utc)
-        req = GetOrdersRequest(status=QueryOrderStatus.FILLED, after=today_start.isoformat())
+        # QueryOrderStatus only supports OPEN/CLOSED/ALL (there is no FILLED —
+        # the old code raised AttributeError and silently returned 0 forever).
+        # Fetch all of today's orders and count the ones that actually filled.
+        req = GetOrdersRequest(status=QueryOrderStatus.ALL, after=today_start, limit=500)
         orders = _get_client().get_orders(filter=req)
-        return len(orders) if orders else 0
+        return sum(1 for o in (orders or []) if getattr(o, "filled_at", None) is not None)
     except Exception:
         return 0
 
