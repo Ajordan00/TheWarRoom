@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.warroom.supervisor</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/anthonyjordan/Desktop/TradeBot/deploy/supervisor/run_supervisor.sh</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/anthonyjordan/Desktop/TradeBot</string>
+
+    <!-- 09:50 local (ET) daily; the script itself exits on weekends.
+         launchd runs a missed interval once on wake if the Mac was asleep. -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>9</integer>
+        <key>Minute</key>
+        <integer>50</integer>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <false/>
+
+    <key>StandardOutPath</key>
+    <string>/Users/anthonyjordan/Library/Logs/warroom-supervisor.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/Users/anthonyjordan/Library/Logs/warroom-supervisor.log</string>
+</dict>
+</plist>

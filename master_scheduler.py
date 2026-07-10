@@ -107,31 +107,44 @@ def job_signal_tracker() -> None:
 
 
 if __name__ == "__main__":
-    scheduler = BlockingScheduler(timezone="US/Eastern")
+    from apscheduler.executors.pool import ThreadPoolExecutor
+
+    # Laptop-friendly configuration (runs under launchd on a Mac that sleeps):
+    # - ONE worker thread: if the Mac wakes mid-morning and several jobs
+    #   misfired within grace, they execute sequentially in schedule order
+    #   (screener THEN pipeline) instead of concurrently racing each other.
+    # - coalesce: multiple missed runs of the same job collapse into one.
+    # - Generous misfire_grace_time: a 10 AM wake still runs the 6:30 screener
+    #   and the 8:00 pipeline; past the grace window the day is skipped.
+    scheduler = BlockingScheduler(
+        timezone="US/Eastern",
+        executors={"default": ThreadPoolExecutor(1)},
+        job_defaults={"coalesce": True, "max_instances": 1},
+    )
 
     scheduler.add_job(
         job_crypto_screener,
         trigger="cron", day_of_week="mon-fri", hour=6, minute=0,
         id="crypto_screener", name="Crypto Screener",
-        misfire_grace_time=300,
+        misfire_grace_time=4 * 3600,
     )
     scheduler.add_job(
         job_equity_screener,
         trigger="cron", day_of_week="mon-fri", hour=6, minute=30,
         id="equity_screener", name="Equity Screener",
-        misfire_grace_time=300,
+        misfire_grace_time=4 * 3600,      # runs on wake until 10:30 ET
     )
     scheduler.add_job(
         job_agent_pipeline,
         trigger="cron", day_of_week="mon-fri", hour=8, minute=0,
         id="agent_pipeline", name="War Room Agent Pipeline",
-        misfire_grace_time=300,
+        misfire_grace_time=4 * 3600,      # runs on wake until 12:00 ET
     )
     scheduler.add_job(
         job_signal_tracker,
         trigger="cron", day_of_week="mon-fri", hour=17, minute=30,
         id="signal_tracker", name="Signal Follow-Forward Tracker",
-        misfire_grace_time=3600,
+        misfire_grace_time=6 * 3600,
     )
 
     print("War Room Master Scheduler started.")
