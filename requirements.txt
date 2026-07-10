@@ -7,6 +7,7 @@ finnhub-python>=2.4
 fredapi>=0.5
 pandas>=2.0
 numpy>=1.26
+lxml>=5.0               # pd.read_html backend for the Wikipedia S&P 500 scrape
 pyarrow>=14.0            # required by pandas .to_parquet/.read_parquet caches
 supabase>=2.4           # screener/pipeline universe + verdict uploads
 apscheduler>=3.10
