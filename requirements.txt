@@ -1,0 +1,15 @@
+xgboost>=2.0
+scikit-learn>=1.3
+shap>=0.44
+optuna>=3.4              # model.py hyperparameter tuning (was missing)
+yfinance>=0.2.40
+finnhub-python>=2.4
+fredapi>=0.5
+pandas>=2.0
+numpy>=1.26
+pyarrow>=14.0            # required by pandas .to_parquet/.read_parquet caches
+supabase>=2.4           # screener/pipeline universe + verdict uploads
+apscheduler>=3.10
+python-dotenv>=1.0
+requests>=2.31
+pandas-market-calendars>=4.3

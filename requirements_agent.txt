@@ -1,0 +1,23 @@
+# War Room Agent Layer — Dependencies
+# Install with: pip install -r requirements_agent.txt
+
+# Broker (free paper trading — sign up at alpaca.markets)
+# NOTE: broker.py imports the modern `alpaca-py` SDK (alpaca.trading.*),
+# NOT the deprecated `alpaca-trade-api`.
+alpaca-py>=0.20
+
+# LLM calls are made via direct REST (Groq + Gemini), so only `requests` is needed.
+requests>=2.31
+
+# Supabase upload for the Pro dashboard (agent verdicts)
+supabase>=2.4
+
+# Data
+yfinance>=0.2.40
+pandas>=2.0
+numpy>=1.26
+
+# Utilities
+python-dotenv>=1.0
+apscheduler>=3.10
+pandas-market-calendars>=4.3

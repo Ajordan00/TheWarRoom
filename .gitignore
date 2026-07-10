@@ -1,0 +1,28 @@
+# ── Secrets ───────────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Python ────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# ── Generated data / models / caches ──────────────────────────────────────
+war_room.db
+outputs/
+*.parquet
+dev_memory.json
+
+# ── Local tool settings ────────────────────────────────────────────────────
+.claude/settings.local.json
+
+# ── OS / editor ───────────────────────────────────────────────────────────
+.DS_Store
+.idea/
+.vscode/
+
+# ── Node (SignalForge also has its own) ───────────────────────────────────
+node_modules/
