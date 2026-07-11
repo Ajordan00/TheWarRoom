@@ -74,9 +74,14 @@ cp .env.example .env          # fill in keys (all free tiers)
 .venv/bin/python pipeline.py  # debates + paper trades
 ```
 
-Scheduling on macOS (sleep/wake-safe) is documented in
-[deploy/README.md](deploy/README.md). The SignalForge dashboard has its own
-[README](SignalForge/README.md).
+## Documentation
+
+- [docs/architecture.md](docs/architecture.md) — model design, agent debate
+  flow, safety-gate rules, data flow
+- [docs/operations.md](docs/operations.md) — daily timeline, scheduling model,
+  logs, failure modes, runbook
+- [deploy/README.md](deploy/README.md) — macOS launchd install (sleep/wake-safe)
+- [SignalForge/README.md](SignalForge/README.md) — dashboard setup and routes
 
 ## Known limitations
 

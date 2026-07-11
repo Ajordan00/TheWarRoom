@@ -10,7 +10,7 @@
 set -u
 # launchd provides a minimal PATH; add the places claude/node actually live.
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-BOT_DIR="/Users/anthonyjordan/Desktop/TradeBot"
+BOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 LOG_FILE="$HOME/Library/Logs/warroom-driver.log"
 TODAY="$(date +%F)"
 REPORT_DIR="$BOT_DIR/outputs/supervisor"

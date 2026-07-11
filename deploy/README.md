@@ -24,18 +24,15 @@ job functions the driver imports.
 
 ## Install / update
 
-```bash
-cp deploy/launchd/*.plist ~/Library/LaunchAgents/
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.warroom.driver.plist
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.warroom.supervisor.plist
-```
-
-Reload after editing a plist:
+The `.plist` files in `deploy/launchd/` are templates — launchd requires
+absolute paths, so `__PROJECT_DIR__` and `__HOME__` are substituted at install
+time. One command renders, lints, and (re)loads both services:
 
 ```bash
-launchctl bootout gui/$(id -u)/com.warroom.driver
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.warroom.driver.plist
+./deploy/install.sh
 ```
+
+Re-run it after editing a template or moving the checkout.
 
 ## Logs
 
