@@ -93,9 +93,8 @@ def _get_trades_today() -> int:
         from alpaca.trading.requests import GetOrdersRequest
         from alpaca.trading.enums import QueryOrderStatus
         today_start = dt.combine(date.today(), dt.min.time()).replace(tzinfo=timezone.utc)
-        # QueryOrderStatus only supports OPEN/CLOSED/ALL (there is no FILLED —
-        # the old code raised AttributeError and silently returned 0 forever).
-        # Fetch all of today's orders and count the ones that actually filled.
+        # QueryOrderStatus only supports OPEN/CLOSED/ALL, so fetch all of
+        # today's orders and count the ones that actually filled.
         req = GetOrdersRequest(status=QueryOrderStatus.ALL, after=today_start, limit=500)
         orders = _get_client().get_orders(filter=req)
         return sum(1 for o in (orders or []) if getattr(o, "filled_at", None) is not None)

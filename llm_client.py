@@ -1,10 +1,10 @@
 """
 llm_client.py — LLM routing layer for War Room Trading Bot.
 
-Routing priority (cross-fallback):
+Routing (cross-fallback):
   - Primary provider is determined by model_config["provider"].
-  - On ANY failure, sleeps 5s then tries the other provider once.
-  - No OpenRouter. No multi-retry loops for the same API.
+  - On any failure, sleeps 5s then tries the other provider once.
+  - On total failure, returns SAFE_FALLBACK_VERDICT.
 
 Providers:
   groq   — Groq API  (llama models, fast free tier)
@@ -88,7 +88,6 @@ def _call_groq(system: str, user: str, model_name: str, label: str) -> dict | No
 
         data = response.json()
 
-        # FIX: guard missing/empty choices before indexing
         choices = data.get("choices")
         if not choices:
             print(f"  [llm_client] Groq: no 'choices' in response for {label}.")
@@ -96,7 +95,7 @@ def _call_groq(system: str, user: str, model_name: str, label: str) -> dict | No
 
         content = choices[0]["message"]["content"]
 
-        # FIX: guard null content (some models return content=null)
+        # Some models return content=null on refusals or truncation.
         if not content:
             print(f"  [llm_client] Groq: null content for {label}.")
             return None
@@ -151,25 +150,23 @@ def _call_gemini(system: str, user: str, model_name: str, label: str) -> dict | 
 
         resp_json = response.json()
 
-        # FIX: guard missing/empty candidates
         candidates = resp_json.get("candidates")
         if not candidates:
             print(f"  [llm_client] Gemini returned empty candidates for {label}.")
             return None
 
-        # FIX: guard missing content parts
         try:
             content = candidates[0]["content"]["parts"][0]["text"]
         except (KeyError, IndexError):
             print(f"  [llm_client] Gemini unexpected response structure for {label}.")
             return None
 
-        # FIX: guard null/empty content
         if not content:
             print(f"  [llm_client] Gemini: null/empty content for {label}.")
             return None
 
-        # FIX: validate rebuttal field isn't the schema placeholder text
+        # Gemini sometimes echoes the schema placeholder instead of a real
+        # rebuttal; a too-short rebuttal is treated as a failed call.
         parsed = json.loads(content)
         if isinstance(parsed, dict):
             rebuttal = parsed.get("rebuttal", "")

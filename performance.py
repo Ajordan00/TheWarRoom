@@ -1,8 +1,8 @@
 """
 performance.py — SQLite-based performance logging and analytics.
 
-Replaces CSV read/write with SQLite (Python stdlib — no install required).
-Thread-safe via context manager. All performance data in war_room.db.
+All performance data lives in war_room.db (Python stdlib sqlite3, thread-safe
+via context manager).
 
 Tables:
   screener_runs       — daily screener output snapshots
@@ -139,9 +139,7 @@ def initialize_db() -> None:
         CREATE INDEX IF NOT EXISTS idx_position_outcomes_ticker ON position_outcomes(ticker);
         """)
 
-    # FIX: self-healing migrations for columns added after initial deployment.
-    # boss_verdicts was missing `sector` and `regime_at_entry` — these caused
-    # "no such column: b.sector" errors in pipeline.py's enrichment query.
+    # Additive migrations for columns introduced after the initial schema.
     _run_migrations()
 
     print(f"[performance] Database initialized: {DB_PATH}")
@@ -216,8 +214,6 @@ def log_debate_transcript(
 
 
 def log_boss_verdict(run_date: str, ticker: str, verdict: dict) -> None:
-    # FIX: added sector and regime_at_entry to INSERT so the columns populated
-    # going forward (they were missing from the original INSERT statement).
     try:
         with get_db() as conn:
             conn.execute(
@@ -300,8 +296,6 @@ def log_position_outcome(
     sector: str = "",
 ) -> None:
     try:
-        # FIX: removed redundant local `from datetime import datetime as dt`
-        # — the module-level `datetime` import is used directly here.
         try:
             d1 = datetime.strptime(entry_date, "%Y-%m-%d")
             d2 = datetime.strptime(exit_date,  "%Y-%m-%d")
@@ -440,9 +434,7 @@ def generate_performance_report() -> dict:
         by_sector: dict[str, list] = {}
         by_regime:  dict[str, list] = {}
 
-        # FIX: conviction bands corrected to match Boss Bot's 1–10 output scale.
-        # Original bands (85-100, 70-84, etc.) assumed a 0-100 scale which meant
-        # every trade landed in "0-49", making the breakdown useless.
+        # Bands follow the Boss Bot's 1-10 conviction scale.
         by_conviction: dict[str, list] = {"9-10": [], "7-8": [], "5-6": [], "1-4": []}
 
         for r in rows:

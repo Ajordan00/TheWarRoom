@@ -28,13 +28,11 @@ ALPACA_API_KEY:     str = _require("ALPACA_API_KEY")
 ALPACA_SECRET_KEY:  str = _require("ALPACA_SECRET_KEY")
 ALPACA_BASE_URL:    str = os.getenv("ALPACA_BASE_URL", "https://paper-api.alpaca.markets")
 
-# NOTE: model names/providers are routed per-agent in model_routing.py, and all
-# LLM calls go through llm_client.py (Groq + Gemini via REST). OpenRouter support
-# and the old GROQ_MODEL_*/MAX_TOKENS/MAX_RETRIES constants were removed as dead.
+# Model names/providers are routed per-agent in model_routing.py; all LLM calls
+# go through llm_client.py (Groq + Gemini via REST).
 
 
-# ── Output Directories (FIXED) ────────────────────────────────────────────────
-# Use pathlib.Path consistently so / operator works in pipeline.py
+# ── Output Directories ────────────────────────────────────────────────────────
 
 BASE_DIR = Path(__file__).parent.resolve()
 

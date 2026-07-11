@@ -187,7 +187,7 @@ def research_ticker(
     held_position: Optional[dict] = None,
 ) -> dict:
     """
-    Gather qualitative context for a ticker using yfinance (100% free).
+    Gather qualitative context for a ticker using yfinance.
 
     Pass screener_row for new candidates, held_position for existing positions.
     Both return the same dict schema.

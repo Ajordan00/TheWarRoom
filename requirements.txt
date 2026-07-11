@@ -1,16 +1,29 @@
+# War Room — Python dependencies (screener, model, agent pipeline, tracking)
+# Install: pip install -r requirements.txt
+
+# Model & analytics
 xgboost>=2.0
 scikit-learn>=1.3
 shap>=0.44
-optuna>=3.4              # model.py hyperparameter tuning (was missing)
+optuna>=3.4
+pandas>=2.0
+numpy>=1.26
+pyarrow>=14.0            # parquet cache backend
+
+# Market data
 yfinance>=0.2.40
 finnhub-python>=2.4
 fredapi>=0.5
-pandas>=2.0
-numpy>=1.26
-lxml>=5.0               # pd.read_html backend for the Wikipedia S&P 500 scrape
-pyarrow>=14.0            # required by pandas .to_parquet/.read_parquet caches
-supabase>=2.4           # screener/pipeline universe + verdict uploads
-apscheduler>=3.10
-python-dotenv>=1.0
+lxml>=5.0                # pd.read_html backend for the S&P 500 constituent scrape
+
+# Broker & storage
+alpaca-py>=0.43
+supabase>=2.4
+
+# LLM calls (Groq + Gemini via REST)
 requests>=2.31
+
+# Scheduling & utilities
+apscheduler>=3.10
 pandas-market-calendars>=4.3
+python-dotenv>=1.0

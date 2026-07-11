@@ -1,7 +1,7 @@
 """
 master_scheduler.py — Master scheduler for the full War Room system.
 
-Full daily schedule (spec Part 6):
+Daily schedule:
   05:45 AM ET — Crypto data fetch
   06:00 AM ET — Crypto screener → top 3 candidates
   06:30 AM ET — Equity screener (data fetch + scoring)

@@ -79,9 +79,8 @@ def predebate_filter(screener_row: dict) -> bool: return float(screener_row.get(
 
 
 def _read_rolling_ic() -> float:
-    """Read the real rolling out-of-sample IC from the last walk-forward validation
-    so the portfolio judge is given a truthful model-quality signal (was hardcoded
-    to a fake 0.5). Returns 0.0 if the validation log is missing."""
+    """Rolling out-of-sample IC from the last walk-forward validation, giving the
+    portfolio judge a truthful model-quality signal. 0.0 if the log is missing."""
     try:
         from config import VALIDATION_LOG
         with open(VALIDATION_LOG) as f:
@@ -225,7 +224,7 @@ def run_pipeline() -> dict:
         rolling_ic = _read_rolling_ic()
         judge_result = judge_existing_positions(held_debates, current_positions, portfolio_state.get("equity", 0.0), portfolio_state.get("cash", 0.0), regime, vix, rolling_ic, date_str)
         held_decisions_list = judge_result.get("held_decisions", [])
-        
+
         # Populate real sector exposure so the allocator's sector cap counts
         # existing holdings, not just buys made within this run.
         portfolio_state["sector_weights"] = _compute_sector_weights(
@@ -286,10 +285,10 @@ def run_pipeline() -> dict:
                 )
                 print(f"  [pipeline] Submitted REDUCE ({reduce_pct}%) for {t}")
 
-        time.sleep(3)  # API pacing only. NOTE: pre-open sells are queued to the
-                       # market open and do NOT settle here — the buy phase below
-                       # cannot rely on freed cash. The SPY-liquidation step tops
-                       # up buying power if the account is short.
+        # API pacing only — pre-open sells queue until the open and do not settle
+        # here, so the buy phase cannot rely on freed cash. The SPY-liquidation
+        # step below tops up buying power if the account is short.
+        time.sleep(3)
 
         # C. LIQUIDATE SPY IF NEEDED
         buys = [d for d in alloc_decisions if d.get("side") == "buy"]
@@ -312,8 +311,7 @@ def run_pipeline() -> dict:
                     time.sleep(3)
 
             # D. BUYS (safety gate enforced before every order)
-            # trades_today must include trades already filled today (from the
-            # broker) PLUS trades this run — never reset to this run's count.
+            # The daily-limit input counts broker fills today plus this run's buys.
             base_trades = int(mid_state.get("trades_today", 0))
             equity      = float(mid_state.get("equity", 0.0))
             gate_portfolio = {**mid_state, "trades_today": base_trades + trades_this_run}
@@ -330,10 +328,9 @@ def run_pipeline() -> dict:
                 if gate["warnings"]:
                     print(f"  [pipeline] WARN {t}: {gate['warnings']}")
 
-                # Enforce the gate's final size. It may have shrunk the position
-                # (Rule 4 position cap / Rule 8 cash-floor protection); honor the
-                # smaller of the allocator's liquidity-aware notional and the
-                # gate-approved size so we never submit an oversized order.
+                # The gate may shrink a position (Rule 4 size cap, Rule 8 cash
+                # floor); submit the smaller of the allocator's notional and the
+                # gate-approved size.
                 gate_notional = round(gate["final_size_pct"] / 100.0 * equity, 2) if equity > 0 else dec["notional_usd"]
                 final_notional = min(float(dec["notional_usd"]), gate_notional)
                 if final_notional < 1.0:

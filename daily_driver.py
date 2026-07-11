@@ -1,7 +1,7 @@
 """
 daily_driver.py — launchd-driven, idempotent daily job runner.
 
-WHY THIS EXISTS: a persistent APScheduler process (master_scheduler.py) cannot
+Rationale: a persistent APScheduler process (master_scheduler.py) cannot
 survive macOS laptop sleep — Python's monotonic timers freeze while the Mac
 sleeps, so jobs silently never fire. launchd, by contrast, natively understands
 sleep/wake and runs a missed StartCalendarInterval once on wake.

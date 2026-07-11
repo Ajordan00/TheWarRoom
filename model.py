@@ -41,7 +41,7 @@ def _generate_time_decay_weights(X: pd.DataFrame) -> np.ndarray:
     dates = X.index.get_level_values("date")
     days_since_start = (dates - dates.min()).days
     max_days = days_since_start.max() if days_since_start.max() > 0 else 1
-    
+
     # Exponential decay function
     weights = np.exp(2.0 * (days_since_start - max_days) / max_days)
     return weights.values
@@ -84,16 +84,16 @@ def walk_forward_validate(X: pd.DataFrame, y: pd.Series, train_days: int, test_d
 
         train_mask = X.index.get_level_values("date").isin(train_dates)
         test_mask = X.index.get_level_values("date").isin(test_dates)
-        
+
         X_tr, y_tr = X[train_mask], y[train_mask]
         X_te, y_te = X[test_mask], y[test_mask]
-        
+
         if len(X_tr) > 0 and len(X_te) > 0:
             dates_tr = X_tr.index.get_level_values("date")
             days_since_start = (dates_tr - dates_tr.min()).days
             max_days = days_since_start.max() if days_since_start.max() > 0 else 1
             w_tr = np.exp(2.0 * (days_since_start - max_days) / max_days)
-            
+
             fold_model = xgb.XGBRegressor(
                 objective="reg:squarederror",
                 n_estimators=150,
@@ -102,35 +102,35 @@ def walk_forward_validate(X: pd.DataFrame, y: pd.Series, train_days: int, test_d
                 random_state=42
             )
             fold_model.fit(X_tr, y_tr, sample_weight=w_tr)
-            
+
             preds = fold_model.predict(X_te)
-            
+
             # Compute RMSE
             rmse = np.sqrt(mean_squared_error(y_te, preds))
             fold_rmses.append(rmse)
-            
+
             # Compute Spearman IC via pandas to guarantee environment independence
             df_eval = pd.DataFrame({"preds": preds, "actual": y_te.values})
             ic = df_eval["preds"].corr(df_eval["actual"], method="spearman")
             if pd.isna(ic):
                 ic = 0.0
             fold_ics.append(ic)
-            
+
         start_idx += test_days
-        
+
     if not fold_rmses:
         return {"mean_rmse": 0.0, "mean_ic": 0.0, "rolling_rmse_last3": 0.0, "rolling_ic_last3": 0.0}
-        
+
     mean_rmse = float(np.mean(fold_rmses))
     mean_ic = float(np.mean(fold_ics))
-    
+
     rolling_rmse_last3 = float(np.mean(fold_rmses[-3:])) if len(fold_rmses) >= 3 else float(np.mean(fold_rmses))
     rolling_ic_last3 = float(np.mean(fold_ics[-3:])) if len(fold_ics) >= 3 else float(np.mean(fold_ics))
-    
+
     print(f"[model] Walk-Forward Validation Complete over {len(fold_rmses)} folds.")
     print(f"        Mean RMSE: {mean_rmse:.4f} | Rolling RMSE (last 3): {rolling_rmse_last3:.4f}")
     print(f"        Mean IC: {mean_ic:.4f} | Rolling IC (last 3): {rolling_ic_last3:.4f}")
-    
+
     return {
         "mean_rmse": mean_rmse,
         "mean_ic": mean_ic,
@@ -142,11 +142,9 @@ def _train_single_target(X: pd.DataFrame, y: pd.Series, label: str):
     print(f"[model] Optimizing hyperparameters with Optuna...")
     weights = _generate_time_decay_weights(X)
 
-    # Temporal 80/20 split by DATE. X is ordered ticker-major (concatenated
-    # per-ticker frames), so a positional `iloc` split put ~80% of *tickers*
-    # (all dates, future included) in train and validated on the rest over the
-    # SAME dates — leaking the future into hyperparameter selection. Split on the
-    # sorted unique dates so validation is strictly out-of-time.
+    # Temporal 80/20 split by date. X is ordered ticker-major, so a positional
+    # split would leak future dates into training; splitting on sorted unique
+    # dates keeps hyperparameter validation strictly out-of-time.
     uniq_dates = np.array(sorted(X.index.get_level_values("date").unique()))
     cut_date   = uniq_dates[int(len(uniq_dates) * 0.8)]
     tr_mask    = np.asarray(X.index.get_level_values("date") < cut_date)
@@ -183,14 +181,14 @@ def _train_single_target(X: pd.DataFrame, y: pd.Series, label: str):
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     study = optuna.create_study(direction="minimize")
     study.optimize(objective, n_trials=15)
-    
+
     best_params = study.best_params
     print(f"[model] Optuna Best Params ({label}): {best_params}")
 
     # Train final model on ALL data using the optimal parameters
     print("[model] Training final XGBRegressor with Time-Decay weights...")
     final_model = xgb.XGBRegressor(
-        **best_params, 
+        **best_params,
         objective="reg:squarederror",
         random_state=42
     )
@@ -236,7 +234,7 @@ def score_tickers(model, X_today: pd.DataFrame, top_n: int, fund_df: pd.DataFram
         results["sector"] = results["ticker"].map(fund_df["sector"].to_dict()).fillna("Unknown")
     else:
         results["sector"] = "Unknown"
-    
+
     # Sort by highest expected Sharpe Ratio
     results = results.sort_values(by="score", ascending=False).head(top_n)
     results["rank"] = range(1, len(results) + 1)
@@ -247,13 +245,13 @@ def explain_top_picks(model, X_today: pd.DataFrame, tickers: list[str]) -> pd.Da
     feature_names_in = getattr(model, "feature_names_in_", None)
     if feature_names_in is not None:
         X_subset = X_subset[list(feature_names_in)]
-        
+
     # ── SHAP/XGBoost 3.1+ Compatibility Patch ────────────────────────────────
     import json
     shap_model = model.return_model if isinstance(model, DecoupledSharpeModel) else model
     booster = shap_model.get_booster()
     original_save_config = booster.save_config
-    
+
     def patched_save_config(*args, **kwargs):
         config_str = original_save_config(*args, **kwargs)
         config = json.loads(config_str)
@@ -264,44 +262,44 @@ def explain_top_picks(model, X_today: pd.DataFrame, tickers: list[str]) -> pd.Da
         except KeyError:
             pass
         return json.dumps(config)
-        
+
     booster.save_config = patched_save_config
-    
+
     try:
         explainer = shap.TreeExplainer(shap_model)
         shap_values = explainer.shap_values(X_subset)
     finally:
         booster.save_config = original_save_config  # Safely restore the original function
     # ─────────────────────────────────────────────────────────────────────────
-    
+
     # Safely handle XGBoost SHAP formats
     if isinstance(shap_values, list):
         shap_values = shap_values[0]
-        
+
     records = []
     feature_names = X_subset.columns.tolist()
-    
+
     for i, ticker in enumerate(X_subset.index.get_level_values("ticker")):
         sv = shap_values[i]
-        
+
         pos_indices = [idx for idx in range(len(sv)) if sv[idx] > 0]
         neg_indices = [idx for idx in range(len(sv)) if sv[idx] < 0]
-        
+
         pos_indices.sort(key=lambda idx: sv[idx], reverse=True)
         neg_indices.sort(key=lambda idx: sv[idx])
-        
+
         for rank, idx in enumerate(pos_indices[:3], start=1):
             records.append({
                 "ticker": ticker, "direction": "positive", "rank": rank,
                 "feature": feature_names[idx], "shap_value": float(sv[idx])
             })
-            
+
         for rank, idx in enumerate(neg_indices[:3], start=1):
             records.append({
                 "ticker": ticker, "direction": "negative", "rank": rank,
                 "feature": feature_names[idx], "shap_value": float(sv[idx])
             })
-            
+
     return pd.DataFrame(records)
 
 def load_model(path: str):

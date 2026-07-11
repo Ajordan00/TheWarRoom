@@ -23,11 +23,8 @@ FINNHUB_API_KEY: str = _require("FINNHUB_API_KEY")
 FRED_API_KEY: str    = _require("FRED_API_KEY")
 
 # ── Output & Cache Directories ────────────────────────────────────────────────
-# Anchor to this file's directory so components launched with different working
-# directories (Railway, cron) resolve the SAME outputs folder. Previously this
-# was a relative "outputs/" while agent_config.py used an absolute path — from a
-# non-root CWD the screener wrote CSVs the pipeline could never find, and the
-# pipeline silently proceeded with zero candidates.
+# Anchored to this file's directory so every component (launchd, Railway, manual
+# runs) resolves the same outputs folder regardless of working directory.
 _BASE_DIR = Path(__file__).parent.resolve()
 OUTPUT_DIR: str = f"{_BASE_DIR / 'outputs'}/"
 CACHE_DIR: str  = f"{_BASE_DIR / 'outputs' / 'cache'}/"
@@ -54,16 +51,12 @@ HISTORY_YEARS: int = 5
 # ── Walk-Forward Validation ───────────────────────────────────────────────────
 TRAIN_WINDOW_DAYS: int = 504
 TEST_WINDOW_DAYS: int  = 63
-MIN_FOLDS: int         = 5
 
 # ── Target Construction ───────────────────────────────────────────────────────
 FORWARD_RETURN_DAYS: int = 60
 
 # ── Screener Output ───────────────────────────────────────────────────────────
 TOP_N: int = 15
-
-# ── Liquidity Filter ─────────────────────────────────────────────────────────
-MIN_ADV: int = 50_000_000
 
 # ── Model Confidence Gate ─────────────────────────────────────────────────────
 MAX_CONFIDENCE_RMSE: float = 2.5   # Flag warning if out-of-sample RMSE exceeds this
@@ -93,14 +86,11 @@ REGIME_LABELS: dict[int, str] = {
     4: "Expansion",
 }
 
-# ── Embargo & Feature Split (Part 1.4 / 1.5 fixes) ───────────────────────────
+# ── Embargo & Feature Split ──────────────────────────────────────────────────
 # EMBARGO_DAYS must equal FORWARD_RETURN_DAYS + EMBARGO_BUFFER to prevent
 # target leakage into the test window.
 EMBARGO_BUFFER: int = 5
 EMBARGO_DAYS:   int = FORWARD_RETURN_DAYS + EMBARGO_BUFFER   # = 65
-
-# Path where train-fold imputation medians are persisted for live prediction
-TRAIN_MEDIANS_PATH: str = f"{OUTPUT_DIR}train_medians.json"
 
 # ── Feature split (training-safe vs live-only) ────────────────────────────────
 # TRAINING_FEATURES: safe for both historical training and live prediction.
@@ -124,29 +114,25 @@ TRAINING_FEATURES: list[str] = [
     "sector_rel_return_3m",
     "sector_rel_return_6m",
     "rank_rsi",
-    # Macro — shifted 30 days to simulate publication lag (see data.py)
-    "yield_spread",     # T10Y2Y  — shifted in fetch_macro_features
-    "fed_funds_rate",   # FEDFUNDS — shifted
-    "wti_crude",        # DCOILWTICO — shifted
-    "unemployment",     # UNRATE — shifted
-    "cpi_yoy",          # derived from CPIAUCSL — shifted
-    "vix",              # VIXCLS — real-time, no shift needed
-    "regime",           # derived — no look-ahead
+    # Macro — time-varying FRED history joined by date, uniformly lagged 30
+    # calendar days for publication lag (see data.fetch_macro_history).
+    "yield_spread",     # T10Y2Y
+    "fed_funds_rate",   # FEDFUNDS
+    "wti_crude",        # DCOILWTICO
+    "unemployment",     # UNRATE
+    "cpi_yoy",          # 12-month change derived from CPIAUCSL
+    "vix",              # VIXCLS
+    "regime",           # derived from the lagged macro block
 ]
 
-# LIVE_ONLY_FEATURES: appended to X_latest for scoring only.
-# NEVER included in training rows — would give model future fundamental data.
-# Note: yfinance returns TODAY's values; mapping these to historical dates
-# would constitute severe look-ahead bias.
+# LIVE_ONLY_FEATURES: joined into X_latest only — never into training rows,
+# because yfinance returns TODAY's fundamentals and mapping them onto historical
+# dates would be look-ahead bias.
 #
-# ⚠️  CAVEAT: because the model is a single XGBoost regressor, score_tickers()
-# slices inference input down to model.feature_names_in_ (the TRAINING_FEATURES).
-# An XGBoost model cannot consume features it was never trained on, so these
-# columns are currently NOT used in scoring — they are effectively dead weight,
-# along with the fundamentals fetch and Finnhub sentiment crawl that produce them.
-# (Finnhub's news_sentiment endpoint is also premium — a free key returns zeros.)
-# To actually USE fundamentals at inference you need a second-stage model/ranker
-# that takes them as inputs; until then treat this list as informational only.
+# CAVEAT: score_tickers() slices inference input to model.feature_names_in_
+# (TRAINING_FEATURES), so a single XGBoost model never sees these columns.
+# Using fundamentals at inference requires a second-stage ranker; until one
+# exists this list is informational only.
 LIVE_ONLY_FEATURES: list[str] = [
     "pe_ratio",
     "ev_to_ebitda",
@@ -165,6 +151,3 @@ LIVE_ONLY_FEATURES: list[str] = [
     "rank_roe",
     "rank_debt_to_equity",
 ]
-
-# ── Split detection ───────────────────────────────────────────────────────────
-SPLIT_DETECTION_THRESHOLD: float = 0.40  # Flag if overnight gap implies >40% drop

@@ -296,10 +296,9 @@ def fetch_macro_history(shift_days: int = 30) -> pd.DataFrame:
     Fetch FULL-HISTORY macro series from FRED as a daily, per-date DataFrame.
 
     Each series is forward-filled to daily frequency and lagged by `shift_days`
-    CALENDAR days to respect publication lag (no look-ahead). This replaces the
-    previous constant-scalar broadcast (which gave XGBoost zero-variance macro
-    columns that could never be split on) with a genuine time-varying macro block
-    for training. Returns an empty DataFrame on failure so callers can fall back.
+    calendar days to respect publication lag (no look-ahead). Training joins
+    this by date so macro features vary over time. Returns an empty DataFrame
+    on failure so callers can fall back to the scalar snapshot.
     """
     print("[data] Fetching macro HISTORY from FRED (time-varying block)…")
     fred = Fred(api_key=FRED_API_KEY)
@@ -377,12 +376,12 @@ def get_recent_headlines_for_screener(tickers: list[str], days_back: int = 3) ->
     client = finnhub.Client(api_key=FINNHUB_API_KEY)
     end_date = datetime.now()
     start_date = end_date - timedelta(days=days_back)
-    
+
     start_str = start_date.strftime("%Y-%m-%d")
     end_str = end_date.strftime("%Y-%m-%d")
-    
+
     news_dict = {}
-    
+
     print(f"[data] Fetching recent headlines for {len(tickers)} candidates (Veto Gate)...")
     for ticker in tickers:
         try:
@@ -393,6 +392,6 @@ def get_recent_headlines_for_screener(tickers: list[str], days_back: int = 3) ->
                     news_dict[ticker] = headlines
         except Exception:
             pass
-        time.sleep(1.1) 
-            
+        time.sleep(1.1)
+
     return news_dict

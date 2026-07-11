@@ -50,7 +50,7 @@ def allocate(
     held_tickers: Optional[set] = None,
     screener_rows: Optional[list[dict]] = None,
 ) -> list[dict]:
-    
+
     cfg = config or {}
     held = held_tickers or set()
     decisions: list[dict] = []
@@ -77,7 +77,7 @@ def allocate(
     if not buy_candidates:
         return []
 
-    # 3. Call the LLM (The Brain)
+    # 3. LLM proposes allocations
     user_prompt = (
         f"PORTFOLIO EQUITY: ${portfolio_value:,.0f}\n"
         f"AVAILABLE LIQUIDITY: ${spendable:,.0f}\n"
@@ -89,10 +89,10 @@ def allocate(
     print("  [allocator] Agent determining optimal allocations...")
     model_config = get_model_for_agent("Boss")
     llm_result = call_llm(_ALLOCATOR_SYSTEM, user_prompt, model_config=model_config, label="AllocatorAgent")
-    
+
     raw_allocs = llm_result.get("allocations", [])
 
-    # 4. The Deterministic Safety Net (The Brakes)
+    # 4. Deterministic safety net
     sector_weights = dict(portfolio_state.get("sector_weights", {}))
     crypto_pct = float(portfolio_state.get("crypto_exposure_pct", 0.0))
 
@@ -102,12 +102,12 @@ def allocate(
         ticker = alloc.get("ticker")
         desired_pct = float(alloc.get("allocation_pct", 0))
         verdict = boss_verdicts.get(ticker, {})
-        
+
         if not verdict: continue
-        
+
         asset_class = verdict.get("asset_class", "equity")
         sector = screener_sector.get(ticker) or verdict.get("sector", "Unknown")
-        
+
         # Guardrail: Position Size Caps
         max_allowed_pct = cfg.get("max_crypto_single_position_pct", MAX_CRYPTO_POS_PCT) if asset_class == "crypto" else cfg.get("max_position_pct", MAX_POSITION_PCT)
 

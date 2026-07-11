@@ -1,11 +1,12 @@
 """
 debate_agent.py — Multi-agent structured debate via Groq/Gemini.
 
-Optimizations Applied:
-1-4. Token optimizations (Model routing, scoped packages, R2 compression)
-5.   Deterministic Conviction Math: Python-side algebra on Boss sub-scores.
-6.   Rebuttal validation: placeholder/empty rebuttal treated as None so Boss
-     doesn't score the debate on a non-rebuttal.
+Flow: five specialist agents debate over two rounds (Technician and Risk skip
+round 2), a conditional bull rebuttal fires against a strong bear case, and the
+Boss produces the final verdict. Conviction is computed deterministically in
+Python from the Boss sub-scores; the Risk agent's position size is a hard
+ceiling. Rebuttals that echo the schema placeholder are discarded so the Boss
+never scores a non-rebuttal.
 """
 
 import json
@@ -208,13 +209,12 @@ def _run_round1_sequential(data_pkg: str) -> dict[str, dict]:
 # ── Round 2 ───────────────────────────────────────────────────────────────────
 
 def summarize_round_1(r1: dict[str, dict]) -> str:
-    """Compressed R1 transcript for R2 context. FIX: only appends '...' when truncated."""
+    """Compressed R1 transcript for R2 context."""
     lines = ["ROUND 1 COMPRESSED SUMMARY:"]
     for agent, res in r1.items():
         v   = res.get("verdict", "?")
         c   = res.get("conviction", "?")
         raw = res.get("summary", "")
-        # FIX: was always appending "..." even for empty/short strings
         summary = (raw[:120] + "...") if len(raw) > 120 else raw
         lines.append(f"  {agent} ({v}, conv {c}): {summary}")
     return "\n".join(lines)
@@ -269,9 +269,8 @@ def _should_trigger_rebuttal(bear_r2: dict) -> bool:
 
 def _is_valid_rebuttal(rebuttal: Optional[dict]) -> bool:
     """
-    FIX: Validate rebuttal content before passing to Boss.
-    Rejects None, fallback dicts, and placeholder text like "Exactly two sentences."
-    that models sometimes copy verbatim from the schema instruction.
+    Reject None, fallback dicts, and placeholder text like "Exactly two
+    sentences." that models sometimes copy verbatim from the schema instruction.
     """
     if not rebuttal or not isinstance(rebuttal, dict):
         return False
@@ -303,7 +302,6 @@ def _run_bull_rebuttal(data_pkg: str, bear_r2: dict) -> Optional[dict]:
     model_config = get_model_for_agent("BullRebuttal")
     result       = call_llm(_BULL_REBUTTAL_SYSTEM, user, model_config=model_config, label="BullRebuttal-R3")
 
-    # FIX: only return the rebuttal if it contains real content
     return result if _is_valid_rebuttal(result) else None
 
 
@@ -390,9 +388,8 @@ def _run_boss(
     result["ticker"]      = ticker
     result["asset_class"] = "equity"
 
-    # FIX: pull sector from screener_row (authoritative source) rather than
-    # relying on the Boss to output it — Boss schema has no sector field so
-    # it was always "Unknown" in previous runs.
+    # Sector comes from the screener row (authoritative) — the Boss schema has
+    # no sector field, so the model cannot supply it.
     if screener_row:
         result["sector"] = screener_row.get("sector", "Unknown")
     elif held_position:

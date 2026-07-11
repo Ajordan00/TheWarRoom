@@ -6,7 +6,6 @@ Assumes train.py has already been run to generate the model.
 
 import json
 import os
-import re
 import traceback
 from datetime import datetime
 from pathlib import Path
@@ -27,7 +26,7 @@ import data
 import features as feat
 import model as mdl
 import universe
-import llm_client  
+import llm_client
 
 
 def _check_confidence_gate() -> None:
@@ -39,7 +38,7 @@ def _check_confidence_gate() -> None:
             log = json.load(f)
         rolling_rmse = log.get("rolling_rmse_last3", 0.0)
         rolling_ic = log.get("rolling_ic_last3", 1.0)
-        
+
         if rolling_rmse > MAX_CONFIDENCE_RMSE or rolling_ic < MIN_CONFIDENCE_IC:
             print(f"\n[screener] ⚠️  CONFIDENCE WARNING: Last walk-forward validation showed "
                   f"rolling_rmse_last3={rolling_rmse:.4f} (max threshold={MAX_CONFIDENCE_RMSE}) or "
@@ -54,18 +53,18 @@ def run_veto_gate(news_dict: dict) -> tuple[list[str], dict[str, str]]:
         return [], {}
 
     system_prompt = """
-    You are an automated risk-management API for a quantitative hedge fund. 
-    I will provide you with a JSON dictionary of ticker symbols and their latest news headlines. 
-    Your ONLY job is to identify tickers facing immediate, catastrophic, or existential event risk. 
-    
+    You are an automated risk-management API for a quantitative hedge fund.
+    I will provide you with a JSON dictionary of ticker symbols and their latest news headlines.
+    Your ONLY job is to identify tickers facing immediate, catastrophic, or existential event risk.
+
     Flag a ticker ONLY if the news explicitly mentions:
     1. Bankruptcy or restructuring
     2. SEC investigations, fraud, or executive indictments
     3. Imminent delisting
     4. Catastrophic FDA rejections or massive product recalls
-    
+
     DO NOT flag a ticker for standard market noise (earnings misses, downgrades, general macro headwinds).
-    
+
     You must respond STRICTLY in valid JSON format matching this schema:
     {
       "vetoed_tickers": [
@@ -74,9 +73,9 @@ def run_veto_gate(news_dict: dict) -> tuple[list[str], dict[str, str]]:
     }
     If no tickers meet the catastrophic criteria, return an empty list.
     """
-    
+
     user_prompt = json.dumps(news_dict)
-    
+
     try:
         print("\n[screener] Running Layer 3: LLM Veto Gate (via cross-fallback)...")
         response_dict = llm_client.call_llm(
@@ -85,16 +84,7 @@ def run_veto_gate(news_dict: dict) -> tuple[list[str], dict[str, str]]:
             model_config={"model": "llama-3.3-70b-versatile"},
             label="VetoGate"
         )
-        
-        # ── LLM Response Safety Check ─────────────────────────────────────────
-        if isinstance(response_dict, str):
-            clean_str = re.sub(r'```json\n?|\n?```', '', response_dict).strip()
-            try:
-                response_dict = json.loads(clean_str)
-            except json.JSONDecodeError:
-                print("[screener] ⚠️ Veto Gate failed to parse JSON string. Proceeding without veto.")
-                return [], {}
-        
+
         vetoed_list = response_dict.get("vetoed_tickers", [])
         vetoes = [item.get("ticker") for item in vetoed_list if item.get("ticker")]
         reasons = {
@@ -102,12 +92,12 @@ def run_veto_gate(news_dict: dict) -> tuple[list[str], dict[str, str]]:
             for item in vetoed_list
             if item.get("ticker")
         }
-        
+
         for v in vetoed_list:
             print(f"  🚨 VETOED: {v.get('ticker')} -> {v.get('reason')}")
-            
+
         return vetoes, reasons
-        
+
     except Exception as e:
         print(f"[screener] ⚠️ Warning: Veto gate API call failed ({e}). Proceeding without veto.")
         return [], {}
@@ -276,7 +266,7 @@ def run_screener() -> pd.DataFrame:
 
         # ── Step 2: Price History ─────────────────────────────────────────────
         price_df = data.fetch_price_history(tickers, HISTORY_YEARS)
-        
+
         # ── Caching Fail-Safe ─────────────────────────────────────────────────
         if price_df.empty:
             print("[screener] ❌ FATAL ERROR: price_df returned empty. Check the date ranges in data.py's yfinance call.")
@@ -293,16 +283,16 @@ def run_screener() -> pd.DataFrame:
         )
 
         valid_tickers = latest_close[
-            (latest_close > sma_200) & 
+            (latest_close > sma_200) &
             (latest_close > 10.0)
         ].index.tolist()
-        
+
         price_df = price_df[price_df.index.get_level_values("ticker").isin(valid_tickers)]
         print(f"[screener] Layer 1 Filter: {len(valid_tickers)}/{len(tickers)} tickers passed (Uptrend / >200 SMA)")
 
         # ── Step 3: Fundamentals & Macro (Only for valid_tickers) ─────────────
         fund_df = data.fetch_all_fundamentals(valid_tickers)
-        
+
         # ── Metadata Diagnostic Check ─────────────────────────────────────────
         if "sector" not in fund_df.columns or fund_df["sector"].isna().all():
             print("[screener] ⚠️  WARNING: 'sector' data is missing from fund_df. Fallbacks or metadata mapping needed in data.py.")
@@ -321,34 +311,30 @@ def run_screener() -> pd.DataFrame:
         # ── Step 5: Load Model & Medians ──────────────────────────────────────
         model = mdl.load_model(MODEL_PATH)
         train_medians = mdl.load_train_medians()
-        
+
         X_today = X_latest
         if train_medians:
             median_series = pd.Series(train_medians).reindex(X_today.columns, fill_value=0.0)
             X_today = X_today.replace([np.inf, -np.inf], np.nan).fillna(median_series)
         else:
             X_today = X_today.replace([np.inf, -np.inf], np.nan).fillna(0.0)
-            
+
         print(f"[screener] Scoring {len(X_today)} tickers using today's features.")
 
         # ── LAYER 2: XGBOOST INFERENCE ────────────────────────────────────────
         # Score the FULL valid universe — needed for Supabase upload.
         # Slice to candidates only AFTER capturing the full frame.
         CANDIDATE_COUNT = max(30, TOP_N * 2)
-        full_scores_df  = mdl.score_tickers(model, X_today, len(X_today), fund_df=fund_df)   # <── full universe
-        scores_df       = full_scores_df.head(CANDIDATE_COUNT)                                # <── candidates only
+        full_scores_df  = mdl.score_tickers(model, X_today, len(X_today), fund_df=fund_df)
+        scores_df       = full_scores_df.head(CANDIDATE_COUNT)
         top_candidates  = scores_df["ticker"].tolist()
 
         # ── LAYER 3: LLM VETO GATE ────────────────────────────────────────────
         news_payload = data.get_recent_headlines_for_screener(top_candidates, days_back=3)
         vetoed_tickers, veto_reasons = run_veto_gate(news_payload)
 
-        # Build reason map from the veto gate response for Supabase logging.
-        # run_veto_gate currently returns only tickers; extend it to also return
-        # reasons if you want richer audit logs (see note below).
         if vetoed_tickers:
             print(f"[screener] Vetoed ({len(vetoed_tickers)}): {', '.join(vetoed_tickers)}")
-            # Reasons are printed inside run_veto_gate; wire them through if needed.
         else:
             print("[screener] Veto Gate: no tickers flagged.")
 
@@ -356,7 +342,7 @@ def run_screener() -> pd.DataFrame:
         print(f"[screener] Veto Gate passed {len(clean_candidates)} clean tickers out of {len(top_candidates)} candidates.")
 
         scores_df = scores_df[scores_df["ticker"].isin(clean_candidates)].reset_index(drop=True)
-        scores_df["rank"] = range(1, len(scores_df) + 1) 
+        scores_df["rank"] = range(1, len(scores_df) + 1)
 
         # ── Step 6: SHAP Explanations ─────────────────────────────────────────
         shap_df = mdl.explain_top_picks(model, X_today, clean_candidates)
@@ -373,7 +359,7 @@ def run_screener() -> pd.DataFrame:
         output_rows: list[dict] = []
         for _, row in scores_df.iterrows():
             ticker = row["ticker"]
-            
+
             # Clean up sector handling in case yfinance gave us NaNs
             sector = row.get("sector", "Unknown")
             if pd.isna(sector) or str(sector).strip() == "":

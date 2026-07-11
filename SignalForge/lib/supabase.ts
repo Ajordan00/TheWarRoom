@@ -20,8 +20,8 @@ export const supabase = supabaseUrl && supabaseAnonKey
   ? createClient(supabaseUrl, supabaseAnonKey)
   : null
 
-// Service role client — bypasses RLS. NEVER expose to browser.
-// Only import this in: /app/api/cron/*, /lib/scraper.ts, /lib/queue.ts
+// Service role client — bypasses RLS. Server-side only; never import in
+// browser-facing code.
 export const supabaseAdmin = supabaseUrl && supabaseServiceKey
   ? createClient(supabaseUrl, supabaseServiceKey, {
       auth: { persistSession: false },
