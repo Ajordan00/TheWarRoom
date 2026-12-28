@@ -1,11 +1,15 @@
 # War Room
 
-Quantitative S&P 500 screener with a multi-agent LLM debate layer, automated
-paper-trading, published-signal performance tracking, and a subscription
-dashboard (SignalForge).
+An S&P 500 screener that scores every stock daily with XGBoost, has five AI
+agents debate the best candidates, and passes every trade through fixed safety
+rules before it reaches a paper-trading account. It also tracks how each
+published pick did against the S&P 500, and includes a web dashboard
+(SignalForge).
 
-> **Disclaimer:** research and educational software. Paper trading only.
-> Nothing here is investment advice.
+> **Status: retired.** It only ever traded paper money, and its picks did not
+> beat the S&P 500. The code stays up for the engineering: validation that
+> doesn't peek at the future, and safety rules an AI model can't talk its way
+> past. Nothing here is investment advice.
 
 ## How it works
 
@@ -72,6 +76,12 @@ cp .env.example .env          # fill in keys (all free tiers)
 .venv/bin/python train.py     # build the model (~30-60 min first run)
 .venv/bin/python screener.py  # score today's universe
 .venv/bin/python pipeline.py  # debates + paper trades
+```
+
+The safety rules can be checked on their own, with no keys or installs:
+
+```bash
+python3 safety_gate.py        # runs 10 rule tests
 ```
 
 ## Documentation
